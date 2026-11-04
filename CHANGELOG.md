@@ -3,6 +3,21 @@
 User-visible changes, newest first. Internal-only work (refactors, tests, tooling) is not
 listed here — see the git history for that.
 
+## 0.6.1 — 2026-11-04
+
+### Fixed
+
+- Large mobile trees keep a bounded scroll window in AstraProjecta; opening Workspace
+  and renaming items no longer mount the entire library, including the first frame.
+- Lorebook names are confirmed on blur or Enter, preserving the draft while typing;
+  unchanged sanitized names keep the original book, and real renames preserve entry sync
+  identities. Missing linked books are identified by name instead of a generic rename
+  error. The linked name field is now called **Lorebook** throughout the UI.
+- The Lorebooks panel fits short mobile screens and stays above AstraProjecta navigation,
+  with scrollable filters and readable book rows.
+- Failed lorebook rename drafts survive switching items. If old-file cleanup fails after
+  rebinding, the new name is kept with a warning instead of repeating the rename.
+
 ## 0.6.0 — 2026-10-10
 
 Includes everything prepared as 0.5.0 (never published separately).

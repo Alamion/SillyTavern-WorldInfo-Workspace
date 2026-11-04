@@ -69,6 +69,10 @@ calls/payloads MUST update the contract tests in the same change (constitution V
   in the folder next to the tree selection.
 - **Rename**: create-with-copy (`saveWorldInfo(newName, {…old, name: newName}, true)`,
   preserving unknown top-level keys) → rebind → delete old. Never rename in place.
+  Spec 010 clarifies failure boundaries: pre-rebind errors retain the source and identify
+  any saved copy. After rebinding, unconfirmed old-file cleanup returns
+  `{ bookName, warning }`, preserving the new binding and sync identity. No automatic
+  rollback or cleanup retry; the warning directs manual inspection in Lorebooks.
 
 ## Active-books drive (FR-017 — context lacks `selected_world_info`)
 

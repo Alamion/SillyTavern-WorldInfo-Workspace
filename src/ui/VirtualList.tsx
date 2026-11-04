@@ -47,7 +47,16 @@ export function VirtualList<T>({
 }: VirtualListProps<T>): JSX.Element {
     const wrapRef = useRef<HTMLDivElement>(null);
     const rowHeightRef = useRef(estimatedRowHeight);
-    const [range, setRange] = useState<Range>({ start: 0, end: items.length });
+    // The scroller ref is usually not mounted yet. Start with a small window;
+    // mounting the whole library even for one hidden frame defeats windowing
+    // and makes host DOM/accessibility observers process thousands of rows.
+    const [range, setRange] = useState<Range>(() => {
+        const initialHeight = scrollRef.current?.clientHeight || estimatedRowHeight;
+        return {
+            start: 0,
+            end: Math.min(items.length, Math.ceil(initialHeight / Math.max(1, estimatedRowHeight)) + overscan),
+        };
+    });
     const virtual = items.length > threshold;
 
     // Measure before paint so the first windowed frame uses the real height.

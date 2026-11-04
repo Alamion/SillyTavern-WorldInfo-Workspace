@@ -105,7 +105,7 @@ export async function designateRestoredRoot(
 export interface DeletionDescription {
     /** Every item that would be removed (folders include their subtree). */
     items: TreeNode[];
-    /** Native books that hold copies of the deleted entries. */
+    /** Lorebooks that hold copies of the deleted entries. */
     books: string[];
     /** Designated World Info roots among the targets (book keep-or-delete). */
     roots: Array<{ nodeId: string; bookName: string }>;
@@ -151,12 +151,12 @@ export function describeDeletion(
         message = `Delete "${single.name}"${single.kind === 'folder' ? ' and everything inside it' : ''}? ${undoNote}`;
         const entryBooks = entityBooks(single);
         if (entryBooks.length > 0) {
-            message += ` Its copy in the native book "${entryBooks[0] ?? ''}" will be removed at the next sync.`;
+            message += ` Its copy in the lorebook "${entryBooks[0] ?? ''}" will be removed at the next sync.`;
         }
     } else {
         message = `Delete ${String(targets.length)} items? ${undoNote}`;
         if (targets.some((node) => entityBooks(node).length > 0)) {
-            message += ' Native book copies of synced items will be removed at the next sync.';
+            message += ' Lorebook copies of synced items will be removed at the next sync.';
         }
     }
     if (linkedFiles) {
@@ -202,7 +202,7 @@ export async function deleteNodes(
         const deleteBook =
             options.rootBooks === 'delete' ||
             (await deps.confirm(
-                `Also delete the native book "${root.bookName}"? Cancel = keep the book file in the app.`
+                `Also delete the lorebook "${root.bookName}"? Cancel = keep the book file in the app.`
             ));
         await deps.sync.deleteRootBook(root.nodeId, deleteBook ? 'delete' : 'keep');
     }

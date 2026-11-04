@@ -27,6 +27,10 @@ body.wiw-active #WorldInfo > .wiw-root {
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    // Explicit size is needed when a host turns #WorldInfo into height:auto.
+    // The adapter refines it to the visible host scroll area when shown.
+    height: var(--wiw-surface-height, 100dvh);
+    max-height: var(--wiw-surface-height, 100dvh);
     color: var(--SmartThemeBodyColor);
 }
 
@@ -239,9 +243,11 @@ body.wiw-active #WorldInfo > .wiw-root {
 }
 
 .wiw-mobile-tree {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 0.35rem;
 }
 
@@ -468,6 +474,10 @@ body.wiw-active #WorldInfo > .wiw-root {
     flex-direction: column;
     gap: 0.15rem;
     min-width: 0;
+}
+
+.wiw-field.wiw-field-wide {
+    grid-column: span 12;
 }
 
 .wiw-field-label {

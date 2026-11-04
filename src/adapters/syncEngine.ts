@@ -17,6 +17,7 @@ import { analyzeNativeBook } from '../core/sync/divergence';
 import { mapBookToNodes, planBoundImport, type BoundImportPlan } from '../core/sync/import';
 import { fingerprintEntry } from '../core/sync/fingerprint';
 import { flushDrafts } from './draftRegistry';
+import type { LorebookRenameResult } from '../core/books/renameDraft';
 import { noopEmitter, type HookEmitter } from './hooks';
 import { WI_EVENTS, type BookPushedPayload, type RootChangedPayload } from '../core/hooks/events';
 import { nameInUse } from '../core/sync/bookNaming';
@@ -84,7 +85,7 @@ export interface SyncEngine {
     isBookBound(bookName: string): boolean;
     designateRoot(folderId: string, mode: 'create' | 'adopt', bookName?: string): Promise<void>;
     undesignateRoot(folderId: string): void;
-    renameRootBook(folderId: string, newBase: string): Promise<void>;
+    renameRootBook(folderId: string, newBase: string): Promise<LorebookRenameResult>;
     deleteRootBook(folderId: string, mode: 'keep' | 'delete'): Promise<void>;
     importUnboundBook(bookName: string, parentFolderId?: string): Promise<void>;
     planBoundImportFor(bookName: string): Promise<BoundImportPlan | null>;
@@ -344,9 +345,9 @@ export function createSyncEngine(input: SyncEngineInput): SyncEngine {
         const fresh = staleBooks.delete(bookName);
         const current = await worldInfo.loadBook(bookName, { fresh });
         if (!current) {
-            emitBookFailure(bookName, `Native book "${bookName}" is missing from the app's book list.`);
+            emitBookFailure(bookName, `Lorebook "${bookName}" is missing from the app's book list.`);
             emitPush(bookName, root.id, 'book-missing', {
-                reason: `Native book "${bookName}" is missing from the app's book list.`,
+                reason: `Lorebook "${bookName}" is missing from the app's book list.`,
             });
             pendingBooks.delete(bookName);
             return;
@@ -557,7 +558,7 @@ export function createSyncEngine(input: SyncEngineInput): SyncEngine {
                 blocked: true,
             });
             notifyWarning(
-                `Native book "${bookName}" conflicts with unexported workspace edits.`
+                `Lorebook "${bookName}" conflicts with unexported workspace edits.`
             );
             notify();
             return;
@@ -786,22 +787,41 @@ export function createSyncEngine(input: SyncEngineInput): SyncEngine {
             emitRoot(folder, null, 'undesignated');
             notify();
         },
-        renameRootBook: async (folderId, newBase): Promise<void> => {
+        renameRootBook: async (folderId, newBase): Promise<LorebookRenameResult> => {
             const folder = findNode(store.getState(), folderId);
             if (folder?.kind !== 'folder' || !folder.book) {
-                return;
+                throw new Error('This folder is no longer linked to a lorebook.');
             }
-            const result = await worldInfo.renameBook(folder.book.bookName, newBase);
-            if (!result) {
-                return;
-            }
-            store.update((draft) => {
-                const target = findNode(draft, folderId);
-                if (target?.kind === 'folder' && target.book) {
-                    target.book.bookName = result.bookName;
+            const oldName = folder.book.bookName;
+            const result = await worldInfo.renameBook(oldName, newBase, (newName) => {
+                const current = findNode(store.getState(), folderId);
+                if (current?.kind !== 'folder' || current.book?.bookName !== oldName) {
+                    throw new Error('The folder lorebook changed during renaming. The original book was kept.');
                 }
+                if (pendingBooks.delete(oldName)) pendingBooks.add(newName);
+                if (staleBooks.delete(oldName)) staleBooks.add(newName);
+                const report = reports.get(oldName);
+                if (report) {
+                    reports.delete(oldName);
+                    reports.set(newName, { ...report, bookName: newName });
+                }
+                store.update((draft) => {
+                    const target = findNode(draft, folderId);
+                    if (target?.kind === 'folder' && target.book) target.book.bookName = newName;
+                    // Rekey the book identity, not its entries: uids/hashes and
+                    // memberships in nested/parent books survive unchanged.
+                    for (const node of buildNodeIndex(draft.root).values()) {
+                        if (node.kind !== 'entry' || !node.sync.books[oldName]) continue;
+                        node.sync.books[newName] = node.sync.books[oldName]!;
+                        delete node.sync.books[oldName];
+                    }
+                });
             });
-            emitRoot(folder, result.bookName, 'book-renamed');
+            if (result.bookName !== oldName) {
+                emitRoot(folder, result.bookName, 'book-renamed');
+                notify();
+            }
+            return result;
         },
         deleteRootBook: async (folderId, mode): Promise<void> => {
             const folder = findNode(store.getState(), folderId);

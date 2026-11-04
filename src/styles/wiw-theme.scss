@@ -178,6 +178,26 @@ $overlay-scrim: color-mix(in srgb, var(--SmartThemeShadowColor), transparent 25%
     }
 }
 
+// Native dialog top layer: host scroll areas/transforms must neither clip this
+// overlay nor put their navigation above it (e.g. AstraProjecta).
+.wiw-overlay-viewport {
+    position: fixed;
+    margin: 0;
+    border: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+
+    &:not([open]) {
+        display: none;
+    }
+
+    &::backdrop {
+        background: transparent;
+    }
+}
+
 .wiw-panel-body {
     display: flex;
     flex-direction: column;
@@ -787,7 +807,29 @@ $overlay-scrim: color-mix(in srgb, var(--SmartThemeShadowColor), transparent 25%
 
 .wiw-books-panel {
     width: min(560px, 94%);
+    height: min(640px, 86%);
     max-height: 86%;
+    overflow-y: auto;
+
+    > h3,
+    > p {
+        flex-shrink: 0;
+    }
+
+    .wiw-book-list {
+        overflow-y: auto;
+
+        > input,
+        > .wiw-book-pager {
+            flex-shrink: 0;
+        }
+
+        > .wiw-folder-picker {
+            // Leave readable rows even when filters fill a short screen. The
+            // surrounding list can scroll to them instead of crushing them.
+            flex: 1 0 6rem;
+        }
+    }
 }
 
 .wiw-book-list {
@@ -802,6 +844,7 @@ $overlay-scrim: color-mix(in srgb, var(--SmartThemeShadowColor), transparent 25%
     display: flex;
     flex-wrap: wrap;
     gap: $spacing-xs $spacing-sm;
+    flex-shrink: 0;
 }
 
 .wiw-book-row > .wiw-folder-option {

@@ -6,7 +6,7 @@ the same tree.
 
 ![The workspace: tree, entry editor with summary and live preview, and the assistant's proposals](docs/images/workspace.png)
 
-> Replaces the native Worlds/Lorebooks editor while it is enabled — the native editor is
+> Replaces the SillyTavern Worlds/Lorebooks editor while it is enabled — the SillyTavern editor is
 > always one button away, and nothing is converted until you ask for it.
 
 ## What it does
@@ -14,7 +14,7 @@ the same tree.
 - **Organises lore as a tree.** Folders, lore entries and images, nested however you like.
   Multi-select for bulk actions, drag to move, long press on touch devices.
 - **Turns any folder into a real lorebook.** Everything beneath it is flattened into one
-  native World Info book and pushed automatically as you edit — no export step.
+  SillyTavern lorebook and pushed automatically as you edit — no export step.
 - **Writes and reads markdown folders.** Export a subtree, import a vault, or link one
   folder for continuous two-way sync. Obsidian vaults work as they are.
 - **Puts an AI assistant next to the tree.** It proposes entries, edits and
@@ -31,9 +31,9 @@ the same tree.
 ## In one pass
 
 A folder becomes a World Info root, its entries are edited in the workspace, and the same
-entries turn up in the native Worlds/Lorebooks editor — no export step in between.
+entries turn up in the SillyTavern Worlds/Lorebooks editor — no export step in between.
 
-![Designating a folder as a World Info root, editing an entry, and finding it in the native book](docs/images/walkthrough.gif)
+![Designating a folder as a World Info root, editing an entry, and finding it in the lorebook](docs/images/walkthrough.gif)
 
 ## Install
 
@@ -81,12 +81,14 @@ A folder becomes a real lorebook when you designate it a **World Info root**.
 - Everything beneath the folder, at any depth, is flattened into that one book.
 - The workspace is the source of truth. Edits are pushed about a second after you stop
   typing, and always before a message is generated.
-- The book's **name is fixed when it is created**. Renaming the folder later does not
-  rename the book — the name is just a handle.
+- The linked **Lorebook** field shows the book name. Edit it, then leave the field or
+  press Enter to confirm. Renaming the workspace folder keeps the lorebook name.
+- A failed rename keeps its draft when you switch items. If removal of the old copy
+  cannot be confirmed, a warning keeps the new name and tells you to check Lorebooks.
 - Moving an entry out removes it from the book on the next sync; moving one in adds it.
 - Deleting tells you first exactly what will disappear from which book.
 
-![A folder designated as a World Info root, bound to the native book it fills](docs/images/wi-root.png)
+![A folder designated as a World Info root, bound to the lorebook it fills](docs/images/wi-root.png)
 
 Changes made outside the workspace merge in silently when they do not collide. If the same
 entry changed on both sides you get a conflict banner and decide. If a save fails, a banner
@@ -109,11 +111,11 @@ way.
 
 <table>
   <tr>
-    <td><img src="docs/images/lorebooks.png" alt="The Lorebooks panel listing every native book with activation and import controls" width="430"></td>
+    <td><img src="docs/images/lorebooks.png" alt="The Lorebooks panel listing every lorebook with activation and import controls" width="430"></td>
     <td valign="top">
       <b>The Lorebooks panel</b><br><br>
-      Every native book in one list: activate globally or per character and chat, import one
-      into the tree, update it from native, or delete it. Search, filters and paging for
+      Every lorebook in one list: activate globally, see character and chat bindings, import one
+      into the tree, update its folder from the lorebook, or delete it. Search, filters and paging for
       large libraries.
     </td>
   </tr>
@@ -288,7 +290,7 @@ their saved data and runs their public commands — no code is shared.
 ## For extension authors
 
 Other extensions can observe the workspace through documented, namespaced events — tree
-changes, native book push outcomes, World Info root designation, workspace visibility:
+changes, lorebook push outcomes, World Info root designation, workspace visibility:
 
 ```js
 const { eventSource } = SillyTavern.getContext();

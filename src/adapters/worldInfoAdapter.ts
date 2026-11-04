@@ -3,6 +3,7 @@ import { getAppContext } from './appApi';
 import { emitSaveEvent } from './saveEvents';
 import { resolveFreeBookName } from '../core/sync/bookNaming';
 import { normalizeNativeEntry } from '../core/state/schema';
+import type { LorebookRenameResult } from '../core/books/renameDraft';
 import { fnv1a, stableStringify } from '../core/sync/fingerprint';
 
 /**
@@ -32,7 +33,8 @@ export interface WorldInfoAdapter {
     uploadBook(file: File): Promise<{ name: string } | null>;
     createBook(baseName: string): Promise<{ bookName: string } | null>;
     deleteBook(name: string): Promise<boolean>;
-    renameBook(oldName: string, newBase: string): Promise<{ bookName: string } | null>;
+    /** Rebind after the copy is saved, before the source is deleted (spec 010). */
+    renameBook(oldName: string, newBase: string, rebind?: (name: string) => void): Promise<LorebookRenameResult>;
 }
 
 function errorText(error: unknown): string {
@@ -164,7 +166,7 @@ export function createWorldInfoAdapter(ctx: SillyTavernContext, options: WorldIn
         return { bookName: name };
     };
 
-    const deleteBook = async (name: string): Promise<boolean> => {
+    const deleteBook = async (name: string, options: { reportFailure?: boolean } = {}): Promise<boolean> => {
         try {
             const response = await fetch('/api/worldinfo/delete', {
                 method: 'POST',
@@ -175,12 +177,14 @@ export function createWorldInfoAdapter(ctx: SillyTavernContext, options: WorldIn
                 return false;
             }
         } catch (error) {
-            emitSaveEvent({
-                kind: 'failure',
-                scope: 'book',
-                bookName: name,
-                message: `Failed to delete "${name}": ${errorText(error)}`,
-            });
+            if (options.reportFailure !== false) {
+                emitSaveEvent({
+                    kind: 'failure',
+                    scope: 'book',
+                    bookName: name,
+                    message: `Failed to delete "${name}": ${errorText(error)}`,
+                });
+            }
             return false;
         }
         lastOutbound = null;
@@ -215,20 +219,49 @@ export function createWorldInfoAdapter(ctx: SillyTavernContext, options: WorldIn
         }
     };
 
-    const renameBook = async (oldName: string, newBase: string): Promise<{ bookName: string } | null> => {
+    const renameBook = async (oldName: string, newBase: string, rebind?: (name: string) => void): Promise<LorebookRenameResult> => {
         const existing = ctx.getWorldInfoNames();
-        const current = await loadBook(oldName);
+        if (!existing.includes(oldName)) {
+            throw new Error(`The linked lorebook "${oldName}" is missing from SillyTavern's book list. Check whether it was renamed or deleted outside Workspace.`);
+        }
+        let current: WorldInfoBook | null;
+        try {
+            current = await loadBook(oldName);
+        } catch (error) {
+            throw new Error(`Could not load lorebook "${oldName}" for renaming: ${errorText(error)}`);
+        }
         if (!current) {
-            return null;
+            throw new Error(`Could not load lorebook "${oldName}" for renaming. Check the connection and refresh the lorebook list before trying again.`);
         }
         const newName = await resolveFreeBookName(newBase, existing.filter((n) => n !== oldName), sanitize);
         if (!newName) {
-            return null;
+            throw new Error(`No available lorebook name could be found for "${newBase}".`);
+        }
+        // Sanitization can remove a trailing space/character while editing.
+        // Saving and deleting that same filename would delete the source book.
+        if (newName === oldName) {
+            return { bookName: oldName };
         }
         const copy: WorldInfoBook = { ...structuredClone(current), name: newName };
         await saveBook(newName, copy, true);
-        await deleteBook(oldName);
-        return { bookName: newName };
+        try {
+            await ctx.updateWorldInfoList();
+            rebind?.(newName);
+        } catch (error) {
+            throw new Error(`Saved a copy as "${newName}", but could not finish rebinding from "${oldName}". The source was not deleted. ${errorText(error)}`);
+        }
+        try {
+            // A cleanup warning owns this outcome; the generic save Retry
+            // would push a book instead of retrying the failed deletion.
+            if (await deleteBook(oldName, { reportFailure: false })) return { bookName: newName };
+        } catch {
+            // The delete may have reached the server before its list refresh
+            // failed. The binding is already committed; never roll it back.
+        }
+        return {
+            bookName: newName,
+            warning: `Renamed to "${newName}", but removal of the old lorebook "${oldName}" could not be confirmed. Refresh Lorebooks and remove the old copy if it remains.`,
+        };
     };
 
     return {

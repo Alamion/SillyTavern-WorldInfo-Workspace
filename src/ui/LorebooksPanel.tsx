@@ -5,6 +5,7 @@ import type { WorkspaceStateServices } from '../adapters/settingsStore';
 import type { BookFacts } from '../core/books/listing';
 import type { BoundConflict, BoundImportPlan } from '../core/sync/import';
 import { BookList, BookMarkers, useBookFacts } from './BookList';
+import { ViewportOverlay } from './ViewportOverlay';
 
 /**
  * The single native-lorebook surface (FR-016/FR-017/FR-022): every book with
@@ -22,7 +23,7 @@ export function LorebooksPanel({
     services: WorkspaceStateServices;
     /** Folder new imports land in (next to the tree selection). */
     importTarget: { id: string; name: string };
-    /** Deletes the bound folder together with its native book (asks first). */
+    /** Deletes the bound folder together with its lorebook (asks first). */
     onDeleteBoundBook(folderId: string, bookName: string): Promise<boolean>;
     onClose(): void;
 }): JSX.Element {
@@ -79,7 +80,7 @@ export function LorebooksPanel({
                 return;
             }
             const confirmed = await confirmDialog(
-                `Delete the native lorebook "${book.name}"? This cannot be undone. Character bindings to it remain native and are not cleaned up.`
+                `Delete the lorebook "${book.name}"? This cannot be undone. Character bindings to it in SillyTavern are not cleaned up.`
             );
             if (confirmed) {
                 await worldInfo.deleteBook(book.name);
@@ -99,7 +100,7 @@ export function LorebooksPanel({
     const activeCount = books.filter((book) => book.globallyActive).length;
 
     return (
-        <div className="wiw-overlay" onClick={onClose}>
+        <ViewportOverlay label="Lorebooks" onClose={onClose}>
             <div className="wiw-panel wiw-books-panel" onClick={(event) => event.stopPropagation()}>
                 <h3>
                     <i className="fa-solid fa-book-atlas" /> Lorebooks{' '}
@@ -120,13 +121,13 @@ export function LorebooksPanel({
                         {!canActivate && (
                             <p className="wiw-banner wiw-banner-warn">
                                 <i className="fa-solid fa-triangle-exclamation" />
-                                The native activation list is not available yet; activation is read-only.
+                                The SillyTavern activation list is not available yet; activation is read-only.
                             </p>
                         )}
                         <BookList
                             books={books}
                             filters={['all', 'active', 'context', 'workspace', 'outside']}
-                            emptyText={books.length === 0 ? 'No native lorebooks yet.' : 'No lorebooks match.'}
+                            emptyText={books.length === 0 ? 'No lorebooks yet.' : 'No lorebooks match.'}
                             renderRow={(book) => (
                                 <>
                                     <label
@@ -149,7 +150,7 @@ export function LorebooksPanel({
                                         title={
                                             book.workspaceRootId === null
                                                 ? `Import into "${importTarget.name}"`
-                                                : `Update folder "${book.workspaceRoot ?? ''}" from the native book`
+                                                : `Update folder "${book.workspaceRoot ?? ''}" from the lorebook`
                                         }
                                         onClick={() => void importBook(book)}
                                     >
@@ -186,7 +187,7 @@ export function LorebooksPanel({
                             Update from <strong>{plan.book}</strong>: {plan.data.conflicts.length} conflicted{' '}
                             {plan.data.conflicts.length === 1 ? 'entry' : 'entries'} (changed both here and
                             outside), {plan.data.refreshes.length} will be updated in place,{' '}
-                            {plan.data.additions.length} new from the native book.
+                            {plan.data.additions.length} new from the lorebook.
                         </p>
                         <div className="wiw-folder-picker">
                             {plan.data.conflicts.map((conflict: BoundConflict) => (
@@ -205,7 +206,7 @@ export function LorebooksPanel({
                                             }
                                         />
                                         <span>
-                                            Take native: {conflict.nativeEntry.comment || `Entry ${conflict.uid}`}
+                                            Use lorebook version: {conflict.nativeEntry.comment || `Entry ${conflict.uid}`}
                                         </span>
                                     </label>
                                 </div>
@@ -220,7 +221,7 @@ export function LorebooksPanel({
                             {plan.data.additions.map((addition) => (
                                 <div key={addition.uid} className="wiw-book-row">
                                     <span className="wiw-membership-line">
-                                        + add {addition.name} (native uid {addition.uid})
+                                        + add {addition.name} (uid {addition.uid})
                                     </span>
                                 </div>
                             ))}
@@ -241,6 +242,6 @@ export function LorebooksPanel({
                     </div>
                 )}
             </div>
-        </div>
+        </ViewportOverlay>
     );
 }

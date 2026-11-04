@@ -49,7 +49,7 @@ describe('describeDeletion', () => {
         const rig = buildRig();
         seed(rig);
         expect(describeDeletion(rig.store.getState(), ['E']).message).toContain(
-            'Its copy in the native book "Book" will be removed at the next sync.'
+            'Its copy in the lorebook "Book" will be removed at the next sync.'
         );
     });
 
@@ -106,7 +106,7 @@ describe('deleteNodes', () => {
             { preconfirmed: true }
         );
         expect(prompts).toEqual([
-            'Also delete the native book "Book"? Cancel = keep the book file in the app.',
+            'Also delete the lorebook "Book"? Cancel = keep the book file in the app.',
         ]);
         expect(findNode(rig.store.getState(), 'R')).toBeUndefined();
     });

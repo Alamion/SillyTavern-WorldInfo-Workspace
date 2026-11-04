@@ -140,3 +140,60 @@ Result: 11/11 routed by the written rule alone; 5 maintenance, 6 spec. Owner con
 Applied in practice (2026-10-09): backlog item B1 (a stale tab overwrites the workspace)
 touched the persistence contract, was routed to a spec by the rule, and the owner
 agreed — delivered as spec 008.
+
+## Maintenance validation — mobile windowing, 2026-11-02
+
+**Did:** open Workspace with one expanded WI root and rename an entry in mobile ST,
+with Astra enabled/disabled in otherwise equivalent browser contexts.
+**Expected:** only the visible row window is mounted; entering, editing and scrolling
+remain usable as the library grows.
+**Actual:** the list's content-sized scroll element defeated virtualization. With Astra,
+the 1000-entry subset rendered 1009 rows at a height of 26,729 px on a 737 px screen.
+**Area:** tree. **Triage:** fix now (maintenance, research R13).
+
+### Scenarios and results
+
+| # | Scenario | Result |
+| --- | --- | --- |
+| M1 | Mount a 10,000-row VirtualList; inspect before passive effects | Regression failed before fix (10,000 rows); passes with a small initial window |
+| M2 | Bound a content-sized drawer to its host; resize for keyboard, hide/show, reparent and dispose | Six adapter tests pass; no repeated style writes for unchanged bounds |
+| M3 | Mobile native ST, 10,000 synthetic entries, same astra account | PASS: 29 DOM rows, 618 px tree; open 645 ms, rename 314 ms including 250 ms debounce |
+| M4 | Mobile Astra, 10,000 synthetic entries | PASS: 24 DOM rows, 509 px tree; open 964 ms, rename 310 ms including debounce |
+| M5 | Scroll to the last of 10,000 entries | PASS in both modes; final entry appears and DOM remains below 100 rows |
+| M6 | Full astra profile: approximately 27,386 nodes, one expanded 27,349-node WI subtree | Post-fix CPU capture completes: 24 rows on open, 21 after rename; remaining tasks described below |
+
+M3–M5 use `tests/browser/workspace-windowing.mjs`, which defaults to the **astra** account
+and checks that the browser actually loads the working tree's bundle hash. Settings and
+book writes are intercepted into test-only server state. The original profile is unchanged.
+
+```bash
+# Requires local ST, passwordless astra account, current bundle installed in that account,
+# and Playwright resolvable by Node (or PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs).
+# Optional: CHROMIUM_PATH=/usr/bin/chromium-browser, ST_TEST_PROFILE=dev.
+node tests/browser/workspace-windowing.mjs
+```
+
+### CPU evidence
+
+Production bundle, system Chromium, 393×737, no source maps. Before/after 1000-entry
+captures use the same subset of the astra profile. Temporary profiler artifacts are local:
+
+- Before: `/tmp/wiw-freeze-medium-astra-1793642326061.cpuprofile`; 1009 rows,
+  longest recorded task 371 ms; sampled `querySelector` self time approximately 196 ms.
+- After: `/tmp/wiw-freeze-medium-astra-1793643481315.cpuprofile`; 24 rows,
+  longest task 83 ms; sampled `querySelector` self time approximately 1 ms.
+- Full profile after fix: `/tmp/wiw-freeze-actual-astra-1793643246604.cpuprofile`
+  and `/tmp/wiw-freeze-actual-astra-1793643246604-rename.cpuprofile`.
+  The unrepaired full-data capture was aborted when the renderer did not finish;
+  no completed full-data baseline CPU profile is claimed.
+
+**Residual cost:** this profile stores approximately 67 MB of workspace JSON in a 134 MB
+settings file. The saved-settings check still has synchronous parse/migration/fingerprint
+tasks: the largest observed after opening was 1817 ms, after renaming 1669 ms. The change
+removes the unbounded DOM workload; it does not make large-settings validation asynchronous
+or promise an instant full-profile check. No settings/book writes occurred in these runs.
+
+PASS: typecheck, lint, production build, full suite (921 tests + 14 performance checks),
+`git diff --check`, both native/Astra lorebook-rename scenarios, and all 12 previous
+Lorebooks layout combinations. Runtime bundle/manifest synchronized into the astra test
+installation with the previous files backed up under `/tmp`. No version bump or commit.

@@ -154,6 +154,101 @@ describe('worldInfoAdapter contract (native-wi-contract.md)', () => {
         expect(saved[0]?.name).toBe('New');
         expect(fetchCalls.some((call) => call.url === '/api/worldinfo/delete')).toBe(true);
     });
+
+    it.each(['HTTP failure', 'network failure', 'refresh failure'])('returns the committed name and a cleanup warning on %s', async (failure) => {
+        const { ctx, saved } = makeCtx({ names: ['Old'] });
+        const rebind = vi.fn();
+        const failures: string[] = [];
+        const off = onSaveEvent((event) => { if (event.kind === 'failure') failures.push(event.message); });
+        vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+            fetchCalls.push({ url, init });
+            if (url === '/api/files/sanitize-filename') return { ok: true, json: async () => ({ fileName: 'New' }) } as Response;
+            if (failure === 'network failure') throw new Error('offline');
+            return { ok: failure === 'refresh failure', status: 500 } as Response;
+        });
+        if (failure === 'refresh failure') {
+            vi.spyOn(ctx, 'updateWorldInfoList').mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
+        }
+        let result;
+        try {
+            result = await createWorldInfoAdapter(ctx).renameBook('Old', 'New', rebind);
+        } finally { off(); }
+        expect(result).toMatchObject({ bookName: 'New', warning: expect.stringContaining('removal of the old lorebook "Old" could not be confirmed') });
+        expect(saved.map(({ name }) => name)).toEqual(['New']);
+        expect(rebind).toHaveBeenCalledExactlyOnceWith('New');
+        expect(fetchCalls.filter(({ url }) => url === '/api/worldinfo/delete')).toHaveLength(1);
+        expect(failures).toEqual([]); // Cleanup warnings must not offer the generic save Retry.
+    });
+
+    it('identifies the retained copy when list refresh fails before rebinding', async () => {
+        const { ctx, saved } = makeCtx({ names: ['Old'] });
+        vi.spyOn(ctx, 'updateWorldInfoList').mockRejectedValue(new Error('offline'));
+        const rebind = vi.fn();
+        await expect(createWorldInfoAdapter(ctx).renameBook('Old', 'New', rebind)).rejects.toThrow('Saved a copy as "New"');
+        expect(saved.map(({ name }) => name)).toEqual(['New']);
+        expect(rebind).not.toHaveBeenCalled();
+        expect(fetchCalls.some(({ url }) => url === '/api/worldinfo/delete')).toBe(false);
+    });
+
+    it('identifies a missing rename source without reading stale cache or changing books', async () => {
+        const { ctx, saved } = makeCtx({ names: ['Other'] });
+        const load = vi.spyOn(ctx, 'loadWorldInfo');
+        const rebind = vi.fn();
+        const adapter = createWorldInfoAdapter(ctx);
+        await expect(adapter.renameBook('s', 'New', rebind)).rejects.toThrow(
+            'The linked lorebook "s" is missing from SillyTavern\'s book list.'
+        );
+        expect(load).not.toHaveBeenCalled();
+        expect(saved).toHaveLength(0);
+        expect(fetchCalls).toHaveLength(0);
+        expect(rebind).not.toHaveBeenCalled();
+    });
+
+    it.each(['empty response', 'rejected request'])('identifies the source when loading fails: %s', async (failure) => {
+        const { ctx, saved } = makeCtx({ names: ['Old'] });
+        const load = vi.spyOn(ctx, 'loadWorldInfo');
+        if (failure === 'empty response') load.mockResolvedValue(null);
+        else load.mockRejectedValue(new Error('offline'));
+        const rebind = vi.fn();
+        const adapter = createWorldInfoAdapter(ctx);
+        await expect(adapter.renameBook('Old', 'New', rebind)).rejects.toThrow('Could not load lorebook "Old"');
+        expect(saved).toHaveLength(0);
+        expect(fetchCalls).toHaveLength(0);
+        expect(rebind).not.toHaveBeenCalled();
+    });
+
+    it('does not rewrite or delete a book when its requested name is unchanged', async () => {
+        const { ctx, saved } = makeCtx({ names: ['Old'] });
+        const adapter = createWorldInfoAdapter(ctx);
+        expect(await adapter.renameBook('Old', 'Old')).toEqual({ bookName: 'Old' });
+        expect(saved).toHaveLength(0);
+        expect(fetchCalls.some((call) => call.url === '/api/worldinfo/delete')).toBe(false);
+    });
+
+    it('rebinds the collision-resolved copy before deleting the original', async () => {
+        const { ctx, saved } = makeCtx({ names: ['Old', 'New'] });
+        const adapter = createWorldInfoAdapter(ctx);
+        const rebind = vi.fn((name: string) => {
+            expect(saved[0]?.name).toBe(name);
+            expect(fetchCalls.some((call) => call.url === '/api/worldinfo/delete')).toBe(false);
+        });
+        expect(await adapter.renameBook('Old', 'New', rebind)).toEqual({ bookName: 'New (1)' });
+        expect(rebind).toHaveBeenCalledExactlyOnceWith('New (1)');
+        const deleted = fetchCalls.find((call) => call.url === '/api/worldinfo/delete');
+        expect(JSON.parse(String(deleted?.init?.body))).toEqual({ name: 'Old' });
+    });
+
+    it('does not delete a book when sanitization returns its current name', async () => {
+        vi.stubGlobal('fetch', async (url: string | URL) => {
+            fetchCalls.push({ url: String(url), init: undefined });
+            return { ok: true, json: async () => ({ fileName: 'Old' }) } as Response;
+        });
+        const { ctx, saved } = makeCtx({ names: ['Old'] });
+        const adapter = createWorldInfoAdapter(ctx);
+        expect(await adapter.renameBook('Old', 'Old ')).toEqual({ bookName: 'Old' });
+        expect(saved).toHaveLength(0);
+        expect(fetchCalls.some((call) => call.url === '/api/worldinfo/delete')).toBe(false);
+    });
 });
 
 describe('activeBooksAdapter contract (FR-017)', () => {

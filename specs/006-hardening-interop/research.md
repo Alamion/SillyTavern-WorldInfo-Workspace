@@ -301,3 +301,37 @@ costly and prone to inventing detail for releases never published to users.
 **Threshold (binding form)**: a change may take the fix path only if it adds no new user
 capability **and** alters no delivered contract — persistence schema, markdown convention,
 assistant protocol, native World Info sync semantics, hook names and payloads.
+
+## R13 — Bounded mobile scroll windows in ported drawers (2026-11-02 maintenance)
+
+**Report**: entering Workspace with a WI root and renaming an entity freeze the browser
+for 30–60 seconds in AstraProjecta. Earlier lorebook fixes were accepted by the owner.
+
+**Evidence**: on the same 1000-entry subset in the astra account, the old mobile tree
+mounted 1009 rows and its own scroll element measured 26,729 px high on a 737 px screen.
+The plain mobile host also exposed the entire list (24,176 px), with lower observed DOM
+query costs. Astra legitimately ports the drawer with `height:auto !important` and an
+outer scroll area. The mobile wrapper additionally lacked a flex column, so our virtual
+list measured content height rather than the visible scroll window. CPU sampling showed
+large DOM-query/layout work; the app's accessibility/keyboard observers amplified it.
+Separately, VirtualList initially rendered its entire input before the first effect:
+the first-paint regression test counted all 10,000 rows.
+
+**Decision**: keep our root within the visible intersection of the browser viewport and
+clipping ancestors; measure it when shown and on ancestor/visual-viewport resize. Use
+the shared layout's `--wiw-surface-height`, and make the mobile wrapper a flex column
+whose child owns scrolling. Start VirtualList with a small window before measurement.
+
+**Why**: a scroll window must have a real height for virtualization to remain bounded.
+This also keeps native mobile behavior correct and follows drawers when another host
+reparents them. No Astra selectors, host DOM patches, persistence changes or new hooks.
+The observer writes only changed values, ignores hidden roots and zero-height transformed
+document containers, and disconnects on disposal.
+
+**Rejected**: rendering fewer arbitrary rows without repairing the scroller would leave
+blank areas when the outer host scrolls; a hard-coded screen fraction wastes space and
+does not account for host headers, footers or the keyboard. Patching Astra's layout or
+disabling app observers would affect other surfaces.
+
+**Triage**: fix now, maintenance path. Results and residual large-settings costs are in
+the quickstart's M1–M6 maintenance validation below.

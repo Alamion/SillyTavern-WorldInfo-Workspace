@@ -5,7 +5,8 @@ import { getAppContext } from '../adapters/appApi';
 import { confirmDialog, inputDialog } from '../adapters/popups';
 import { onSaveEvent } from '../adapters/saveEvents';
 import { openNativeMode } from '../adapters/shell';
-import { notifyError, notifyInfo, notifySuccess } from '../adapters/logger';
+import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '../adapters/logger';
+import { createLorebookRenameController, type LorebookRenameDraft } from '../core/books/renameDraft';
 import {
     discardRecovered,
     isRecoveryPending,
@@ -49,6 +50,7 @@ import { resolveImageReference } from '../core/tree/imageLinks';
 import { isMemoryEntry, losesMemoryNumber } from '../core/interop/memoryBooks';
 import { AssistantPanel } from './AssistantPanel';
 import { LorebooksPanel } from './LorebooksPanel';
+import { LorebookNameField } from './LorebookNameField';
 import { PickingSettings } from './PickingSettings';
 import { StaleBanner } from './StaleBanner';
 import { ImageCaptionTools, ImageGenerationSection, type ImageAiServices } from './images/ImageAiSection';
@@ -75,6 +77,11 @@ const BASE_NAMES: Record<CreateKind, string> = {
 
 export function WorkspaceApp({ services }: { services: WorkspaceStateServices }): JSX.Element {
     const { store, sync } = services;
+    const bookRenames = useMemo(() => createLorebookRenameController({
+        rename: (folderId, name) => sync.renameRootBook(folderId, name),
+        onBackgroundError: notifyError,
+        onBackgroundWarning: notifyWarning,
+    }), [sync]);
     const state = useSyncExternalStore(store.subscribe, store.getState);
     const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
     const [menu, setMenu] = useState<TreeMenuState | null>(null);
@@ -544,7 +551,7 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
             const match = sync.matchBookForAdopt(folder.name);
             if (match) {
                 const adopt = await confirmDialog(
-                    `A native book named "${match}" already exists. OK = adopt it into this folder (its entries are imported); Cancel = create a fresh book ("${match} (1)").`
+                    `A lorebook named "${match}" already exists. OK = adopt it into this folder (its entries are imported); Cancel = create a fresh book ("${match} (1)").`
                 );
                 if (adopt) {
                     await sync.designateRoot(folder.id, 'adopt', match);
@@ -567,7 +574,7 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
     const resolveOrphan = async (bookName: string, uid: number, mode: 'remove' | 'keep'): Promise<void> => {
         if (mode === 'remove') {
             const confirmed = await confirmDialog(
-                'Remove this entry from the native book at the next sync?'
+                'Remove this entry from the lorebook at the next sync?'
             );
             if (!confirmed) {
                 return;
@@ -703,7 +710,7 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
             <>
                 <RootBookSettings
                     folder={folder}
-                    onRenameBook={(nextName) => void sync.renameRootBook(folder.id, nextName)}
+                    renameDraft={folder.book ? bookRenames.forFolder(folder.id, folder.book.bookName) : null}
                     onResolveOrphan={(uid, mode) => void resolveOrphan(folder.book!.bookName, uid, mode)}
                 />
                 <FolderImagesSection
@@ -768,7 +775,7 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
                     <button
                         type="button"
                         className="wiw-button wiw-icon-button"
-                        title="Lorebooks: activation, import and deletion of native books"
+                        title="Lorebooks: activation, import and deletion"
                         onClick={() => setLorebooksOpen(true)}
                     >
                         <i className="fa-solid fa-book-bookmark" />
@@ -1010,8 +1017,6 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
     );
 }
 
-let bookRenameTimer: number | null = null;
-
 function EmptyState({ onLoadDemo }: { onLoadDemo(): void }): JSX.Element {
     return (
         <div className="wiw-editor-empty wiw-empty-state">
@@ -1230,47 +1235,25 @@ function DivergenceBanners({
 
 function RootBookSettings({
     folder,
-    onRenameBook,
+    renameDraft,
     onResolveOrphan,
 }: {
     folder: FolderNode;
-    onRenameBook(nextName: string): void;
+    renameDraft: LorebookRenameDraft | null;
     onResolveOrphan(uid: number, mode: 'remove' | 'keep'): void;
 }): JSX.Element | null {
-    const [draft, setDraft] = useState(folder.book?.bookName ?? '');
-    useEffect(() => {
-        setDraft(folder.book?.bookName ?? '');
-    }, [folder.book?.bookName]);
-    if (!folder.isWiRoot || !folder.book) {
+    if (!folder.isWiRoot || !folder.book || !renameDraft) {
         return null;
     }
     return (
         <div className="wiw-root-settings">
             <div className="wiw-field-grid">
-                <div className="wiw-field wiw-field-wide" style={{ gridColumn: 'span 12' }}>
-                    <span className="wiw-field-label" title="Renamed with a short delay; the binding follows the book, not the folder name (FR-023)">
-                        Native book
-                    </span>
-                    <input
-                        type="text"
-                        value={draft}
-                        onChange={(event) => {
-                            const next = event.target.value;
-                            setDraft(next);
-                            if (bookRenameTimer !== null) {
-                                window.clearTimeout(bookRenameTimer);
-                            }
-                            if (next.trim() !== '' && next !== folder.book?.bookName) {
-                                bookRenameTimer = window.setTimeout(() => onRenameBook(next), 700);
-                            }
-                        }}
-                    />
-                </div>
+                <LorebookNameField key={folder.id} name={folder.book.bookName} draft={renameDraft} />
             </div>
             {folder.book.orphans.length > 0 && (
                 <div className="wiw-orphan-list">
                     <p className="wiw-membership-line">
-                        Entries that left this root but still exist in the native book
+                        Entries that left this root but still exist in the lorebook
                         (FR-018). Decide for each:
                     </p>
                     {folder.book.orphans.map((orphan) => (

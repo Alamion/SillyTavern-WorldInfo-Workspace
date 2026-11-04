@@ -73,7 +73,7 @@ export function folderReferenceRows(): ReferenceRow[] {
     return [
         { key: TITLE_KEY, meaning: 'Folder name', type: 'text', defaultValue: 'directory name' },
         { key: 'wi_root', meaning: 'World Info root designation', type: 'true / false', defaultValue: 'false' },
-        { key: 'wi_book', meaning: 'Bound native book name (with wi_root)', type: 'text', defaultValue: 'folder name' },
+        { key: 'wi_book', meaning: 'Linked lorebook name (with wi_root)', type: 'text', defaultValue: 'folder name' },
         { key: 'wi_order', meaning: 'Custom child order by file/directory name', type: 'list of names', defaultValue: 'folders first, then by name' },
         { key: 'wi_images.<file>.wi_title', meaning: 'Image item name', type: 'text', defaultValue: 'file name' },
         { key: 'wi_images.<file>.wi_caption', meaning: 'Image caption', type: 'text', defaultValue: '(empty)' },

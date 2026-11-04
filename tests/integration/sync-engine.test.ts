@@ -58,6 +58,147 @@ afterEach(() => {
 });
 
 describe('sync engine integration (FakeWorldHost)', () => {
+    it.each(['missing', 'unlinked'])('rejects renaming a %s folder without changing state or books', async (kind) => {
+        const rig = buildRig();
+        const before = rig.store.getState();
+        const id = kind === 'missing' ? 'removed-folder' : before.root.id;
+        const save = vi.spyOn(rig.host, 'saveWorldInfo');
+        await expect(rig.engine.renameRootBook(id, 'New')).rejects.toThrow(
+            'This folder is no longer linked to a lorebook.'
+        );
+        expect(rig.store.getState()).toBe(before);
+        expect(save).not.toHaveBeenCalled();
+        expect(rig.events).toHaveLength(0);
+    });
+
+    it('a missing rename source reports its bound name and preserves the workspace', async () => {
+        const rig = buildRig();
+        seedSyncedRoot(rig, 's');
+        rig.host.books.delete('s');
+        await rig.host.updateWorldInfoList();
+        const before = rig.store.getState();
+        const save = vi.spyOn(rig.host, 'saveWorldInfo');
+        await expect(rig.engine.renameRootBook('R', 'New')).rejects.toThrow('The linked lorebook "s" is missing');
+        expect(rig.store.getState()).toBe(before);
+        expect(save).not.toHaveBeenCalled();
+        expect(rig.events.filter(({ payload }) => (payload as { action?: string }).action === 'book-renamed')).toHaveLength(0);
+    });
+
+    it('renaming preserves entry sync identity before deleting the original book', async () => {
+        const rig = buildRig();
+        seedSyncedRoot(rig);
+        rig.store.update((draft) => {
+            const folder = draft.root.children[0];
+            const entry = folder?.kind === 'folder' ? folder.children[0] : undefined;
+            if (entry?.kind === 'entry') {
+                entry.sync.books.Other = { uid: 19, hash: 'independent', status: 'in-sync' };
+            }
+            if (folder?.kind === 'folder' && folder.book) {
+                folder.book.orphans = [{ uid: 20, name: 'Retained' }];
+                folder.book.tombstones = [30];
+            }
+        });
+        rig.host.books.get('Book')!.extensions = { custom: 'keep' };
+        const before = structuredClone(rig.store.getState().root.children[0]);
+        let boundAtDelete: string | undefined;
+        vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+            const body = JSON.parse(String(init.body)) as { fileName?: string; name?: string };
+            if (url === '/api/files/sanitize-filename') {
+                return { ok: true, json: async () => ({ fileName: body.fileName }) } as Response;
+            }
+            if (url === '/api/worldinfo/delete' && body.name) {
+                const folder = rig.store.getState().root.children[0];
+                boundAtDelete = folder?.kind === 'folder' ? folder.book?.bookName : undefined;
+                rig.host.books.delete(body.name);
+                rig.host.server.delete(body.name);
+                return { ok: true } as Response;
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        try {
+            await rig.engine.renameRootBook('R', 'Renamed');
+            expect(boundAtDelete).toBe('Renamed');
+            const folder = rig.store.getState().root.children[0];
+            if (folder?.kind !== 'folder' || before?.kind !== 'folder') throw new Error('Missing root');
+            const entry = folder.children[0];
+            const original = before.children[0];
+            if (entry?.kind !== 'entry' || original?.kind !== 'entry') throw new Error('Missing entry');
+            expect(entry.sync.books.Renamed).toEqual(original.sync.books.Book);
+            expect(entry.sync.books.Book).toBeUndefined();
+            expect(entry.sync.books.Other).toEqual(original.sync.books.Other);
+            expect(folder.book?.orphans).toEqual(before.book?.orphans);
+            expect(folder.book?.tombstones).toEqual(before.book?.tombstones);
+            expect(rig.host.server.get('Renamed')?.extensions).toEqual({ custom: 'keep' });
+            rig.store.update((draft) => {
+                const root = draft.root.children[0];
+                const child = root?.kind === 'folder' ? root.children[0] : undefined;
+                if (child?.kind === 'entry') {
+                    child.native.content = 'after rename';
+                    child.sync.books.Renamed!.status = 'dirty';
+                }
+            });
+            await rig.advanceTimers();
+            const book = rig.host.server.get('Renamed');
+            expect(Object.keys(book?.entries ?? {})).toEqual(['5']);
+            expect(book?.entries['5']?.content).toBe('after rename');
+            expect(rig.host.books.has('Book')).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('cleanup failure preserves the committed binding, sync identity and one rename hook', async () => {
+        const rig = buildRig();
+        seedSyncedRoot(rig);
+        vi.stubGlobal('fetch', async (url: string) => url === '/api/files/sanitize-filename'
+            ? { ok: true, json: async () => ({ fileName: 'Renamed' }) } as Response
+            : { ok: false, status: 500 } as Response);
+        try {
+            const result = await rig.engine.renameRootBook('R', 'Renamed');
+            expect(result).toMatchObject({ bookName: 'Renamed', warning: expect.stringContaining('"Book"') });
+            const folder = rig.store.getState().root.children[0];
+            if (folder?.kind !== 'folder' || folder.children[0]?.kind !== 'entry') throw new Error('Missing fixture');
+            expect(folder.book?.bookName).toBe('Renamed');
+            expect(folder.children[0].sync.books.Renamed?.uid).toBe(5);
+            expect(folder.children[0].sync.books.Book).toBeUndefined();
+            expect(rig.host.books.has('Book')).toBe(true);
+            expect(rig.host.server.has('Renamed')).toBe(true);
+            expect(rig.events.filter(({ payload }) => (payload as { action?: string }).action === 'book-renamed')).toHaveLength(1);
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('an identity rename changes no state and emits no rename hook', async () => {
+        const rig = buildRig();
+        seedSyncedRoot(rig);
+        const before = rig.store.getState();
+        vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ fileName: 'Book' }) }) as Response);
+        try {
+            expect(await rig.engine.renameRootBook('R', 'Book ')).toEqual({ bookName: 'Book' });
+            expect(rig.store.getState()).toBe(before);
+            expect(rig.host.books.has('Book')).toBe(true);
+            expect(rig.events.filter(({ payload }) => (payload as { action?: string }).action === 'book-renamed')).toHaveLength(0);
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('a failed rename copy keeps the original binding and book intact', async () => {
+        const rig = buildRig();
+        seedSyncedRoot(rig);
+        const before = rig.store.getState();
+        rig.host.offline = true;
+        const calls: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => {
+            calls.push(url);
+            return { ok: true, json: async () => ({ fileName: 'Renamed' }) } as Response;
+        });
+        try {
+            await expect(rig.engine.renameRootBook('R', 'Renamed')).rejects.toThrow();
+            expect(rig.store.getState()).toBe(before);
+            expect(rig.host.books.has('Book')).toBe(true);
+            expect(rig.host.server.has('Renamed')).toBe(false);
+            expect(calls).not.toContain('/api/worldinfo/delete');
+        } finally { vi.unstubAllGlobals(); }
+    });
+
     it('A: workspace edit reaches the native book (debounced push)', async () => {
         const rig = buildRig();
         seedSyncedRoot(rig);

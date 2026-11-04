@@ -36,7 +36,13 @@ field/order protection), Doom's Enhancement Suite (scene cast) and DeepLore (mat
 opt-in main-chat lore picking through the native `WORLDINFO_FORCE_ACTIVATE` (generation
 interceptor `wiwPickInterceptor`). Design: `specs/007-context-retrieval/` (research R1–R14,
 contracts for protocol v2, markdown/sync deltas, main-chat picking, hooks, UI).
-**Current increment (spec 009, owner-approved 2026-10-10; released in 0.6.0)**: roadmap Phase 5 —
+**Current patch (spec 010, 0.6.1)**: reliable explicit
+lorebook renaming on blur/Enter, consistent Lorebook terminology, a top-layer Lorebooks
+panel and bounded mobile tree windows. Rename sessions keep per-folder drafts and results
+across field unmounts; failures before rebinding reject, while unconfirmed cleanup after
+rebinding returns the committed name with a warning. Design: `specs/010-lorebook-renaming/`;
+windowing maintenance evidence: spec 006 R13/M1–M6. No persistence or public hook changes.
+**Earlier increment (spec 009, owner-approved 2026-10-10; released in 0.6.0)**: roadmap Phase 5 —
 AI images, plus a cross-cutting availability rule. Image editor: *Generate* through the
 Image Generation extension's `imagine` command object (called directly, `quiet`,
 `gallery=false`, `extend=false`, `multimodal=false`; the temporary file is copied into
@@ -162,6 +168,8 @@ src/
 │   ├── sync/            # flatten.ts, fingerprint.ts, divergence.ts, import.ts,
 │   │                    #   bookNaming.ts
 │   ├── books/           # listing.ts (book search/filters/pagination for book lists)
+│   │                    # renameDraft.ts (typed rename outcomes; pure per-folder
+│   │                    # sessions, subscriptions, async confirmation + notification ports)
 │   ├── md/              # Markdown folders (spec 004): ports.ts (DiskFolder/access/yaml/
 │   │                    #   image store ports), convention.ts (field table, entry files,
 │   │                    #   folder records), naming.ts, scan.ts, exportPlan.ts,
@@ -201,6 +209,8 @@ src/
 │   └── diff/            # lineDiff.ts — shared Myers diff: lines, words (diffWords), rows
 ├── adapters/            # App boundary — the ONLY host-facing modules
 │   ├── shell.ts             # Host drawer composition (#WorldInfo mount)
+│   ├── workspaceViewport.ts # Visible host/viewport intersection for bounded scrollers;
+│   │                        # resize/keyboard/reparent refresh and disposal, no host patches
 │   ├── appApi.ts            # getAppContext() (memoized API) + getLiveAppContext()
 │   │                        #   (fresh context for data snapshots: characters, tags, characterId)
 │   ├── settingsStore.ts     # extensionSettings bridge + services bootstrap
@@ -250,6 +260,9 @@ src/
 │   ├── ItemEditor.tsx       # entry / image / folder(+root book settings) views
 │   ├── LorebooksPanel.tsx   # All native books: activation, import/update (+ conflict
 │   │                        #   resolution), delete (bound book = book + folder)
+│   ├── LorebookNameField.tsx # Subscribes to a Workspace-owned rename session;
+│   │                        #   blur/Enter/unmount confirmation, progress/error/warning
+│   ├── ViewportOverlay.tsx  # Shared native-dialog top layer for ported host drawers
 │   ├── BookList.tsx         # Shared book list: useBookFacts, search, filter chips, pager
 │   ├── NodeHeader.tsx       # Unified item header (icon, enable, name, duplicate/delete)
 │   ├── Sheet.tsx            # Mobile bottom sheet (reaches the drawer top, snap animation)
@@ -370,6 +383,12 @@ contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
   back (`body.wiw-active` controls visibility).
 - Book names are assigned once through the app's collision-resolved flow ("Name (N)")
   and are opaque handles thereafter — folder renames never rename books (FR-023).
+- Explicit lorebook renames use save-copy → rebind/rekey sync records → delete-old.
+  `worldInfo.renameBook` and `sync.renameRootBook` return `{ bookName, warning? }`;
+  pre-rebind failures reject, identifying any saved copy. Cleanup warnings retain the
+  committed new binding and emit one `book-renamed` hook, without automatic rollback or
+  retry. `core/books/renameDraft.ts` keeps drafts per folder for the Workspace instance;
+  background failures/warnings use the namespaced logger. Drafts are not persisted.
 - Clean-side native changes merge silently (refreshes, additions, deletions); only
   genuine conflicts (both sides edited) and validation blocks raise banners (FR-015).
 - Move-out removes an entry from the book at the next push via tombstones, move-in adds

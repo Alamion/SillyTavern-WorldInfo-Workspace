@@ -115,7 +115,7 @@ interface RootChangedPayload {
 }
 ```
 
-`imported` covers a native book imported into the workspace, which creates a designated
+`imported` covers a lorebook imported into the workspace, which creates a designated
 root folder in one step.
 
 ---

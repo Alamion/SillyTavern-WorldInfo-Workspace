@@ -1,4 +1,5 @@
 import { notifyWarning } from './logger';
+import { installWorkspaceViewport } from './workspaceViewport';
 
 /**
  * Host drawer composition (constitution II: the documented last-resort DOM
@@ -107,7 +108,11 @@ export function mountWorkspaceShell(): WorkspaceShell | null {
     applyMode(false);
 
     const shownHandlers: Array<() => void> = [];
-    const notifyShown = (): void => shownHandlers.forEach((handler) => handler());
+    const viewport = installWorkspaceViewport(root);
+    const notifyShown = (): void => {
+        viewport.refresh();
+        shownHandlers.forEach((handler) => handler());
+    };
 
     // Insert the mode toggle into the native editor's book row.
     const holder = document.querySelector(HOLDER_SELECTOR);
@@ -120,7 +125,7 @@ export function mountWorkspaceShell(): WorkspaceShell | null {
         });
         anchor.parentElement.insertBefore(toggle, anchor);
     } else {
-        notifyWarning('native book row not found; the Workspace switch is unavailable');
+        notifyWarning('SillyTavern lorebook row not found; the Workspace switch is unavailable');
     }
 
     const openHandlers: Array<() => void> = [];
@@ -140,7 +145,10 @@ export function mountWorkspaceShell(): WorkspaceShell | null {
         }
     });
     observer.observe(drawer, { attributes: true, attributeFilter: ['class', 'style'] });
-    window.addEventListener('beforeunload', () => observer.disconnect(), { once: true });
+    window.addEventListener('beforeunload', () => {
+        observer.disconnect();
+        viewport.dispose();
+    }, { once: true });
 
     return {
         root,

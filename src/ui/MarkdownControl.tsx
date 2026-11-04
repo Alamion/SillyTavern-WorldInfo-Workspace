@@ -350,7 +350,7 @@ function DeletionDialog({
                 <p>
                     {pending.items.length} item(s) were deleted in the folder. Delete them in the workspace too? Cancel
                     keeps them and writes their files again.
-                    {synced.length > 0 && ' Native book copies of synced entries will be removed at the next sync.'}
+                    {synced.length > 0 && ' Lorebook copies of synced entries will be removed at the next sync.'}
                 </p>
                 <div className="wiw-panel-body">
                     {pending.items.map((item) => (
