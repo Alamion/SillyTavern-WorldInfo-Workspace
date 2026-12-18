@@ -50,6 +50,10 @@ try {
         } else {
             await page.locator("#WI-SP-button").click();
         }
+        const nativePicker = page.locator("#world_editor_select ~ .select2-container");
+        await nativePicker.waitFor({ state: "visible" });
+        const nativePickerWidth = await nativePicker.evaluate((el) => el.getBoundingClientRect().width);
+        assert.ok(nativePickerWidth >= 80, `Native lorebook picker crushed: ${nativePickerWidth}px`);
         await page.locator("#wiw_open_workspace").click();
         await page.getByTitle("Lorebooks: activation, import and deletion").click();
         await page.evaluate((count) => {

@@ -42,6 +42,10 @@ panel and bounded mobile tree windows. Rename sessions keep per-folder drafts an
 across field unmounts; failures before rebinding reject, while unconfirmed cleanup after
 rebinding returns the committed name with a warning. Design: `specs/010-lorebook-renaming/`;
 windowing maintenance evidence: spec 006 R13/M1–M6. No persistence or public hook changes.
+**Maintenance patch (0.6.2, 2026-12-18)**: mobile native Worlds/Lorebooks row keeps the
+lorebook picker width beside the injected Workspace button (6em minimum on
+`#world_editor_select ~ .select2-container`; the row wraps). No persistence, markdown,
+assistant protocol or hook changes.
 **Earlier increment (spec 009, owner-approved 2026-10-10; released in 0.6.0)**: roadmap Phase 5 —
 AI images, plus a cross-cutting availability rule. Image editor: *Generate* through the
 Image Generation extension's `imagine` command object (called directly, `quiet`,
@@ -572,6 +576,11 @@ assistant and its labels inherited a column layout. Rules:
   It stays visible with a warning badge and explains what to enable when pressed. Never
   fade a control without a reason (an inline `opacity` is asserted against). Nothing in
   the core workspace is a required dependency.
+- **Native lorebooks row**: the injected "Workspace" button shares the host's
+  `#world_popup` row with the edit-book select. `prototype.scss` keeps the select2
+  container at the host's own 6em minimum (`#world_editor_select ~ .select2-container`)
+  so mobile rows wrap instead of crushing the lorebook picker; keep that rule when
+  changing the native-mode integration.
 
 ## Symbols and emojis
 

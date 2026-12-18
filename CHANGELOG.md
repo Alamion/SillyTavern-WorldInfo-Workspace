@@ -3,6 +3,13 @@
 User-visible changes, newest first. Internal-only work (refactors, tests, tooling) is not
 listed here — see the git history for that.
 
+## 0.6.2 — 2026-12-18
+
+### Fixed
+
+- On mobile, the native Worlds/Lorebooks edit-book picker keeps its width beside the
+  Workspace button; the row wraps instead of crushing the picker.
+
 ## 0.6.1 — 2026-11-04
 
 ### Fixed

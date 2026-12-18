@@ -163,6 +163,11 @@ describe('style system guards', () => {
         expect(new Set(icons).size).toBe(icons.length);
     });
 
+    it('keeps the native lorebook picker wide beside the Workspace button', () => {
+        const prototype = read('src/styles/prototype.scss');
+        expect(prototype).toMatch(/#world_editor_select\s*~\s*\.select2-container\s*\{[^}]*min-width:\s*6em/);
+    });
+
     it('never marks unavailability by fading a control inline (spec 009)', () => {
         const files = ['src/ui/MarkdownControl.tsx', 'src/ui/WorkspaceApp.tsx', 'src/ui/ItemEditor.tsx'];
         for (const file of files) {

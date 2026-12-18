@@ -1,6 +1,14 @@
 // Shared style system MUST stay first (constitution amendment 1.2.0):
 @use './wiw-theme';
 
+// Native Worlds/Lorebooks row: the injected "Workspace" button shares the row
+// with the edit-book select. Give the host's select button the same 6em
+// minimum as its other toolbar selects; the row wraps instead of crushing the
+// lorebook picker to a few pixels on mobile.
+body #WorldInfo #world_editor_select ~ .select2-container {
+    min-width: 6em;
+}
+
 body.wiw-active {
     #WorldInfo {
         width: 100vw;
