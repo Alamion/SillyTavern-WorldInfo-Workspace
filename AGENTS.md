@@ -2,76 +2,17 @@
 
 ## Project
 
-SillyTavern UI extension: **World Info Workspace** — a single integrated workspace for
-lore management. It unifies a flexible folder tree (cards, notes, any depth),
-workspace-authoritative sync into the native World Info format via designated "World
-Info" root folders, an in-workspace AI lore assistant, and bidirectional markdown
-conversion. Roadmap and full requirements: `specs/001-workspace-plugin-roadmap/`.
+SillyTavern UI extension: **World Info Workspace** — one integrated workspace for lore
+management. It provides a flexible folder tree (folders, lore entries, images, any
+depth) with workspace-authoritative sync into native SillyTavern World Info books via
+designated root folders, markdown folder export/import and linked-folder sync, an
+in-workspace AI lore assistant with context preview, optional main-chat lore picking,
+AI images and captions, and stale-tab protection. Roadmap and full requirements:
+`specs/001-workspace-plugin-roadmap/`.
 
-**Earlier increment (spec 003)**: Phase 1 Core Workspace MVP implemented and validated
-(owner walkthrough S1–S13, 2026-09-14; results in `quickstart.md`):
-the workspace runs on real persisted data (`extensionSettings['WorldInfoWorkspace']`,
-schema v1 with migration/recovery), full tree CRUD with multi-select bulk actions and a
-touch-safe move affordance (long-press menu), trustworthy editing (commit-on-change,
-validation surfaced, placeholder-resolving preview, save-failure banner with retry,
-flush before generation), and workspace-authoritative native WI sync via designated
-roots: books created on designation (inactive, FR-022/FR-023 naming invariant),
-flattened pushes with divergence guards in both directions, orphan retention/resolution
-(FR-018), delete disclosure (FR-021), lossless import incl. per-entry conflict
-resolution, and the Lorebooks panel (all native books: activation, import next to the
-tree selection / update from native, delete — search, filters, pagination). Design contracts:
-`specs/003-core-workspace-mvp/` (research/data-model/contracts/quickstart/tasks).
-**Earlier increment (spec 004, implemented and owner-validated 2026-09-15)**: roadmap Phase 3 — Markdown Folder Sync (roadmap order
-amended 2026-09-14: Phase 3 before Phase 2). One-off export of any subtree and import of
-any markdown folder (Obsidian vaults included), plus ONE whole-workspace folder link with
-hybrid sync. Design: `specs/004-markdown-folder-sync/` (convention contract, disk port,
-UI contract, quickstart S0–S14).
-**Previous increment (spec 007, closed by the owner 2026-10-09; live validation in
-`specs/007-context-retrieval/quickstart.md`)**: roadmap Phase 6 — Context & Retrieval.
-Context preview with per-item reasons and costs; entry summaries
-(`extensions.wiw_summary`, markdown `wi_summary`); assistant protocol v2 (catalog section,
-`read`/`open` rounds, `summary` tag); local BM25 near matches; sentence-boundary
-truncation; named context sets; optional interop with Memory Books (data-driven badges,
-field/order protection), Doom's Enhancement Suite (scene cast) and DeepLore (matches);
-opt-in main-chat lore picking through the native `WORLDINFO_FORCE_ACTIVATE` (generation
-interceptor `wiwPickInterceptor`). Design: `specs/007-context-retrieval/` (research R1–R14,
-contracts for protocol v2, markdown/sync deltas, main-chat picking, hooks, UI).
-**Current patch (spec 010, 0.6.1)**: reliable explicit
-lorebook renaming on blur/Enter, consistent Lorebook terminology, a top-layer Lorebooks
-panel and bounded mobile tree windows. Rename sessions keep per-folder drafts and results
-across field unmounts; failures before rebinding reject, while unconfirmed cleanup after
-rebinding returns the committed name with a warning. Design: `specs/010-lorebook-renaming/`;
-windowing maintenance evidence: spec 006 R13/M1–M6. No persistence or public hook changes.
-**Maintenance patch (0.6.2, 2026-12-18)**: mobile native Worlds/Lorebooks row keeps the
-lorebook picker width beside the injected Workspace button (6em minimum on
-`#world_editor_select ~ .select2-container`; the row wraps). No persistence, markdown,
-assistant protocol or hook changes.
-**Earlier increment (spec 009, owner-approved 2026-10-10; released in 0.6.0)**: roadmap Phase 5 —
-AI images, plus a cross-cutting availability rule. Image editor: *Generate* through the
-Image Generation extension's `imagine` command object (called directly, `quiet`,
-`gallery=false`, `extend=false`, `multimodal=false`; the temporary file is copied into
-our storage on Keep and deleted on Keep/Discard), *Write prompt* (prompt draft from the
-image's folder entries) and *Write caption* (vision model) through Connection Manager
-profiles with an optional model per task (`LlmMessage.images` → content parts,
-`LlmRequest.model` → `overridePayload`); folder action "Caption all images without
-captions" with one review list. `core/availability.ts` + `adapters/availability.ts` mark
-every function whose optional dependency is missing (`GatedButton`). Design:
-`specs/009-ai-images/` (research R1–R8).
-**Previous increment (spec 008, implemented and owner-approved 2026-10-09)**: stale-tab protection (maintenance
-backlog B1, option 1). A `_save` marker `{ rev, writer, at, hash }` in the namespace; a
-save gate in `settingsStore.ts` checks the saved copy (`/api/settings/get`) on
-visibility/focus/workspace shown, before saves and native pushes, and every 2 minutes
-while visible — then loads newer work, restores over stale overwrites, or shows a
-conflict banner. Design: `specs/008-stale-tab-protection/` (research R1–R8).
-**Earlier increment (spec 005, implemented 2026-09-15; live validation A0–A37 completed
-and the phase closed by the owner 2026-09-22 — results and the SC-005 rate in
-`quickstart.md`)**: roadmap
-Phase 2 — AI Lore Assistant. Requests via `ConnectionManagerRequestService` on a profile
-chosen in the assistant settings (streaming follows the profile's preset); prose replies
-with tagged operation blocks (`contracts/assistant-protocol.md`), batch proposals with
-review/diff/undo, conversations in IndexedDB `WorldInfoWorkspace-assistant`. Design:
-`specs/005-ai-lore-assistant/` (research R1–R14, data model, protocol/LLM port/UI/hooks
-contracts, quickstart A0–A37).
+Delivered increments, contracts, research and validation records live under `specs/`
+(001–011); user-visible release history lives in `CHANGELOG.md`. Keep that history in
+`specs/` and `CHANGELOG.md`, not in this file.
 
 ## Key Reference
 
@@ -94,7 +35,7 @@ vendored app source in `context/SillyTavern/`.
 All four gates (`typecheck`, `lint`, `test`, `build`) MUST pass before any commit
 (constitution III/IV/V/VI).
 
-## Maintenance changes (constitution 1.3.0)
+## Maintenance changes
 
 Not every change needs a spec. A change may take the **maintenance path** only if it adds
 **no new user capability** and alters **no delivered contract**:
@@ -154,9 +95,8 @@ The maintenance path shortens documentation, never verification.
 
 ## Project Structure
 
-Real layout (from `specs/002-workspace-ui-prototype/plan.md`). **No empty
-files/folders**: directories are created only by the tasks of the feature that first
-needs them.
+Current layout. **No empty files/folders**: directories are created only by the tasks
+of the feature that first needs them.
 
 ```
 src/
@@ -167,8 +107,9 @@ src/
 │   │                    #   root→node spine), nodeIndex.ts (opt-in identity cache)
 │   │                    #   staleness.ts (spec 008: content hash without bookkeeping,
 │   │                    #   save-marker trust, saved-vs-seen classification, conflict summary)
-│   ├── tree/            # operations.ts, browse.ts, validation.ts, imageLinks.ts (image
-│   │                    #   references in content: img:<id>, names, paths, ![[…]], URLs)
+│   ├── tree/            # operations.ts (mutations + resolveCreateParent), browse.ts,
+│   │                    #   validation.ts, imageLinks.ts (image references in content:
+│   │                    #   img:<id>, names, paths, ![[…]], URLs)
 │   ├── sync/            # flatten.ts, fingerprint.ts, divergence.ts, import.ts,
 │   │                    #   bookNaming.ts
 │   ├── books/           # listing.ts (book search/filters/pagination for book lists)
@@ -204,8 +145,8 @@ src/
 │   ├── tree/summary.ts  # Entry summary in extensions.wiw_summary
 │   ├── hooks/           # events.ts (wi-workspace:* names + payload types),
 │   │                    #   treeDiff.ts (previous→next diff, bookkeeping filtered out)
-│   ├── demo/            # dataset.ts (Aldermeer seed), sampleDataset.ts (Phase 0 shapes)
-│   ├── fieldSchema.ts   # Typed field schema + drawer layout (from Phase 0)
+│   ├── demo/            # dataset.ts (Aldermeer seed), sampleDataset.ts (sample shapes)
+│   ├── fieldSchema.ts   # Typed field schema + drawer layout
 │   ├── preview.ts       # Markdown renderer: CommonMark/GFM blocks + inline, Obsidian wikilinks/
 │   │                    #   embeds/callouts/highlights, hidden comments, escaped raw HTML, safe
 │   │                    #   link/image schemes, literal code spans; placeholder hook (FR-010) —
@@ -260,7 +201,8 @@ src/
 ├── ui/                  # React components
 │   ├── WorkspaceApp.tsx     # Layout root: tree and assistant splitters, bulk bar, banners, modals
 │   ├── StaleBanner.tsx      # Spec 008 conflict banner (both sides' changes, two choices)
-│   ├── StructureTree.tsx    # Real tree: toolbar, DnD + long-press menu, multi-select
+│   ├── StructureTree.tsx    # Real tree: toolbar, DnD + right-click/long-press menu
+│   │                        #   (New submenu for entry/folder/image), multi-select
 │   ├── ItemEditor.tsx       # entry / image / folder(+root book settings) views
 │   ├── LorebooksPanel.tsx   # All native books: activation, import/update (+ conflict
 │   │                        #   resolution), delete (bound book = book + folder)
@@ -304,6 +246,8 @@ src/
 └── index.ts             # Entry: init state+services, shell mount on APP_READY
 tests/
 ├── manifest.test.ts     # Manifest contract test (spec 001)
+├── browser/             # Live Chromium scripts (use virtual server state where possible)
+├── perf/                # Scale performance budgets
 ├── support/             # memoryDisk.ts (in-memory DiskFolder + fault injection, node
 │                        #   digest/yaml, MemoryImageStore), mdFixtures.ts, fakeHost.ts
 │                        #   (shared sync-engine harness), fakeLlm.ts, fakeChatContext.ts,
@@ -316,10 +260,11 @@ tests/
 │   └── hooks.test.ts            # wi-workspace:md-* event payloads
 ├── integration/
 │   └── sync-engine.test.ts      # REAL engine + adapters vs FakeHost mirroring the app's
-│                                #   save/cache/event mechanics; scenarios A–W (every live
-│                                #   discrepancy becomes a scenario here)
+│                                #   save/cache/event mechanics; every live discrepancy
+│                                #   becomes a scenario here
 └── unit/                # state (+recovery), tree, sync, books listing, preview,
-                         #   fingerprint, naming, demo, diff
+                         #   fingerprint, naming, demo, diff, UI helpers
+specs/          # Design records, contracts, research, quickstarts and validation evidence
 docs/hooks.md   # Extension-author hook reference (public)
 README.md       # User-facing documentation
 CHANGELOG.md    # User-visible changes per release
@@ -337,7 +282,7 @@ optional/additive) = `{ defaultEnabled, profileId, timeoutSec, chatMessages, max
 catalogTokens }`, repaired by `getPickingSettings`; per chat `chatMetadata.WorldInfoWorkspace
 .picking = 'on'|'off'`; per reply `extra.wiw_pick`. `settings.assistant` also holds
 `defaultContext.{catalog, fuzzy, sources}` and `contextSets` (spec 007). `settings.layout`
-(2026-09-22, optional/additive) = `{ treeWidth, treeCollapsed, assistantWidth, previewWidth }`,
+(optional/additive) = `{ treeWidth, treeCollapsed, assistantWidth, previewWidth }`,
 repaired by `getLayoutSettings`; like the assistant settings it is not saved while a recovery
 is pending (sizes then live only in the UI). `settings.assistant`
 (spec 005, optional/additive) = `{ profileId, responseTokens, contextTokens, instructions,
@@ -369,7 +314,7 @@ published before the user's first edit (settings are shared across devices); the
 payload stays under `_recovered` until Restore/Discard in the recovery banner. Full
 contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
 
-## World Info sync (Phase 1 semantics)
+## World Info sync
 
 - Workspace-authoritative: edits mark entities dirty; the sync engine debounces 1000 ms
   (its own debounce — failures are catchable) and pushes the flattened `{ entries }`
@@ -381,7 +326,7 @@ contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
 - Failed saves: the app caches a payload before its fetch; the adapter fingerprints the
   unsent write so Retry pushes it without a false divergence, and every successful save
   emits a `success` save event (clears that book's failure banner).
-- Workspace vs native editor is a MODE toggle (2026-09-08 amendment): the native
+- Workspace vs native editor is a MODE toggle: the native
   Worlds/Lorebooks editor is the default; `shell.ts` inserts a "Workspace" button into
   the native book row, and the workspace header's "Worlds/Lorebooks" button switches
   back (`body.wiw-active` controls visibility).
@@ -396,15 +341,14 @@ contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
 - Clean-side native changes merge silently (refreshes, additions, deletions); only
   genuine conflicts (both sides edited) and validation blocks raise banners (FR-015).
 - Move-out removes an entry from the book at the next push via tombstones, move-in adds
-  it (FR-018 amended 2026-09-14); deleted entities are disclosed in the delete
-  confirmation and removed at the next sync (FR-021).
+  it (FR-018); deleted entities are disclosed in the delete confirmation and removed at
+  the next sync (FR-021).
 - Memory Books entries (`stmemorybooks: true`, spec 007): every push keeps their stored
   native `displayIndex` instead of the tree position (that extension numbers and orders
   memories by it); all their `STMB_*` fields ride along in the cloned native entry. A
   rename that drops a `NNN - ` / `[NNN] - ` prefix asks first.
-- Images and folders are workspace-only: they never export and never import (owner
-  decision 2026-09-08; the former wiw-marker image encoding is retired). Sync state is
-  PER BOOK (`sync.books[bookName] = { uid, hash, status }`) — nested WI roots give an
+- Images and folders are workspace-only: they never export and never import. Sync state
+  is PER BOOK (`sync.books[bookName] = { uid, hash, status }`) — nested WI roots give an
   entity independent uids in several books.
 
 ## Markdown folders (spec 004)
@@ -434,8 +378,8 @@ contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
   HELD BACK when the file changed on disk since the baseline; disk changes are pulled on
   Sync and when the workspace is shown (`shell.onWorkspaceShown`, inside the click for
   permission prompts). Conflicts: keep workspace / keep file / skip; disk deletions need
-  confirmation (decline = files written again). Pulled changes go through the Phase 1
-  tree ops + `workspaceActions.applyTreeChange`, so native books update as usual.
+  confirmation (decline = files written again). Pulled changes go through the tree ops +
+  `workspaceActions.applyTreeChange`, so native books update as usual.
 - **Images**: imported/uploaded images go to the app image storage via
   `/api/images/upload` (`user/images/WorldInfoWorkspace/`, formats bmp/png/jpg/jpeg/jfif/
   gif/webp; SVG/AVIF stay `data:` URIs); owned files are deleted when no image item
@@ -483,7 +427,7 @@ contract: `specs/003-core-workspace-mvp/contracts/persistence-schema.md`.
   the shown one is mirrored in the message fields); any message can be deleted
   (`deleteMessage`) or start a fork (`forkConversation`, copies marked `forkedFrom`, no undo
   in the fork).
-- **Proposals**: validated against scope and Phase 1 field rules; destructive = deletion,
+- **Proposals**: validated against scope and tree field rules; destructive = deletion,
   > 50 % of content removed (word-level), or any keyword removed → own confirmation, never
   via Accept all. Stale targets (changed since parse) need a fresh review. Applying goes
   through tree ops + `applyTreeChange` / `deleteNodes`, so native sync and the markdown
@@ -549,16 +493,14 @@ Browser checks: `playwright-cli` with the system Chromium (`/usr/bin/chromium-br
 via a `.playwright/cli.config.json` `launchOptions.executablePath`).
 - `context/variables.css` — all SillyTavern theme variables
 
-## Style system (constitution amendment 1.2.0)
+## Style system
 
 All component styling lives in `src/styles/wiw-theme.scss` (shared primitives: buttons,
-overlays/panels, rows, banners, menus, bulk bar, badges) composed through
-`prototype.scss` (layout). Theme variables only (`--SmartTheme*`); when a surface needs
-something new, extend the shared system — never add one-off styles.
+overlays/panels, rows, banners, menus, submenus, separators, bulk bar, badges) composed
+through `prototype.scss` (layout). Theme variables only (`--SmartTheme*`); when a surface
+needs something new, extend the shared system — never add one-off styles.
 
-**Form controls and menus (2026-10-08)** — the lore picking panel shipped with white
-fields and a centered checkbox because its controls were themed only inside the
-assistant and its labels inherited a column layout. Rules:
+**Form controls and menus. Rules:**
 
 - Inputs, selects and textareas are themed for the WHOLE workspace (`.wiw-root :where(…)`
   at the top of `wiw-theme.scss`, zero specificity, so component rules still win). Never

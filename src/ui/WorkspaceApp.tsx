@@ -41,6 +41,7 @@ import {
     createChild,
     moveNode,
     renameNode,
+    resolveCreateParent,
     setFolderPickExcluded,
     setExpanded,
     type CreateKind,
@@ -238,8 +239,7 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
         return state.root.id;
     };
 
-    const handleCreate = (kind: CreateKind): void => {
-        const target = resolveSelectionParent();
+    const createInFolder = (target: string, kind: CreateKind): void => {
         let createdId: string | null = null;
         applyOperation((current) => {
             const next = createChild(current, target, kind, BASE_NAMES[kind], () => ctx.uuidv4());
@@ -254,6 +254,10 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
                 setMobileSheet('editor');
             }
         }
+    };
+
+    const handleCreate = (kind: CreateKind): void => {
+        createInFolder(resolveSelectionParent(), kind);
     };
 
     const handleSelect = (id: string, additive: 'none' | 'toggle' | 'range'): void => {
@@ -442,6 +446,15 @@ export function WorkspaceApp({ services }: { services: WorkspaceStateServices })
 
     const handleMenuAction = (action: TreeMenuAction, id: string): void => {
         switch (action) {
+            case 'create-entry':
+                createInFolder(resolveCreateParent(state, id), 'entry');
+                break;
+            case 'create-folder':
+                createInFolder(resolveCreateParent(state, id), 'folder');
+                break;
+            case 'create-image':
+                createInFolder(resolveCreateParent(state, id), 'image');
+                break;
             case 'rename':
                 void handleRename(id);
                 break;

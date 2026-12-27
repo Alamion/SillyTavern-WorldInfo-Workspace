@@ -12,7 +12,8 @@ the same tree.
 ## What it does
 
 - **Organises lore as a tree.** Folders, lore entries and images, nested however you like.
-  Multi-select for bulk actions, drag to move, long press on touch devices.
+  Multi-select for bulk actions, drag to move, and a context menu (right-click or long
+  press) for actions and creating new items.
 - **Turns any folder into a real lorebook.** Everything beneath it is flattened into one
   SillyTavern lorebook and pushed automatically as you edit — no export step.
 - **Writes and reads markdown folders.** Export a subtree, import a vault, or link one
@@ -55,6 +56,10 @@ Three kinds of item, nested to any depth:
 | **Folder** | Organises everything else. Can be designated a World Info root. |
 | **Entry** | A lore card — every native World Info field, editable. |
 | **Image** | A picture with a caption, for your own reference. |
+
+Right-click an item (or long-press it on touch devices) and open **New** to create an
+entry, folder or image inside it — or beside an entry or image, in its parent folder.
+The menu groups its actions with separators and stays on-screen near the viewport edge.
 
 Edits are saved as you make them. **Images and folders are workspace-only:** they are never
 written into a World Info book and never come back from one, because books have no concept

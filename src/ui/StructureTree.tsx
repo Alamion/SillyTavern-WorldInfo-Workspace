@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import type { CreateKind } from '../core/tree/operations';
 import {
@@ -15,6 +15,9 @@ import { getSummary } from '../core/tree/summary';
 import { memoryBadge } from '../core/interop/memoryBooks';
 
 export type TreeMenuAction =
+    | 'create-entry'
+    | 'create-folder'
+    | 'create-image'
     | 'rename'
     | 'move-to'
     | 'move-up'
@@ -138,15 +141,37 @@ const KIND_TITLES: Record<BrowseFilter, string> = {
     images: 'Images',
 };
 
-const MENU_ITEMS: ReadonlyArray<{ action: TreeMenuAction; icon: string; label: string; folderOnly?: boolean }> = [
-    { action: 'rename', icon: 'fa-pen', label: 'Rename' },
-    { action: 'move-to', icon: 'fa-folder-open', label: 'Move to…' },
-    { action: 'move-up', icon: 'fa-arrow-up', label: 'Move up' },
-    { action: 'move-down', icon: 'fa-arrow-down', label: 'Move down' },
-    { action: 'duplicate', icon: 'fa-clone', label: 'Duplicate' },
-    { action: 'export-md', icon: 'fa-file-export', label: 'Export folder to markdown…', folderOnly: true },
-    { action: 'caption-images', icon: 'fa-closed-captioning', label: 'Caption images without captions…', folderOnly: true },
-    { action: 'delete', icon: 'fa-trash-can', label: 'Delete' },
+interface TreeMenuItem {
+    action: TreeMenuAction;
+    icon: string;
+    label: string;
+    folderOnly?: boolean;
+}
+
+const CREATE_MENU_ITEMS: ReadonlyArray<TreeMenuItem> = [
+    { action: 'create-entry', icon: 'fa-square-plus', label: 'New entry' },
+    { action: 'create-folder', icon: 'fa-folder-plus', label: 'New folder' },
+    { action: 'create-image', icon: 'fa-image', label: 'New image' },
+];
+
+const MENU_GROUPS: ReadonlyArray<ReadonlyArray<TreeMenuItem>> = [
+    [
+        { action: 'rename', icon: 'fa-pen', label: 'Rename' },
+        { action: 'move-to', icon: 'fa-folder-open', label: 'Move to…' },
+        { action: 'move-up', icon: 'fa-arrow-up', label: 'Move up' },
+        { action: 'move-down', icon: 'fa-arrow-down', label: 'Move down' },
+        { action: 'duplicate', icon: 'fa-clone', label: 'Duplicate' },
+    ],
+    [
+        { action: 'export-md', icon: 'fa-file-export', label: 'Export folder to markdown…', folderOnly: true },
+        {
+            action: 'caption-images',
+            icon: 'fa-closed-captioning',
+            label: 'Caption images without captions…',
+            folderOnly: true,
+        },
+    ],
+    [{ action: 'delete', icon: 'fa-trash-can', label: 'Delete' }],
 ];
 
 function isFolderId(root: FolderNode, id: string): boolean {
@@ -358,10 +383,77 @@ export function StructureTree(props: StructureTreeProps): JSX.Element {
     const [scope, setScope] = useState<SearchScope>('title+prompt');
     const [dragOverId, setDragOverId] = useState<string | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const submenuRef = useRef<HTMLDivElement>(null);
+    const submenuWrapRef = useRef<HTMLDivElement>(null);
+    const pointerTypeRef = useRef('');
     const treeRef = useRef<HTMLDivElement>(null);
+    const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+    const [submenuOpen, setSubmenuOpen] = useState(false);
+    const [submenuSide, setSubmenuSide] = useState<'right' | 'left' | 'inline'>('right');
+    const [submenuTop, setSubmenuTop] = useState(0);
     const closeMenuRef = useRef(props.onCloseMenu);
     closeMenuRef.current = props.onCloseMenu;
     const menuOpen = menu !== null;
+    useEffect(() => {
+        setSubmenuOpen(false);
+        setSubmenuSide('right');
+        setSubmenuTop(0);
+    }, [menu?.id, menu?.x, menu?.y]);
+    // Keep the fixed menu inside the viewport: pointer coordinates near a
+    // screen edge would otherwise push rows off-screen, especially on phones.
+    useLayoutEffect(() => {
+        if (!menu || !menuRef.current) {
+            setMenuPos(null);
+            return;
+        }
+        const margin = 8;
+        const rect = menuRef.current.getBoundingClientRect();
+        // The tree can live inside a transformed host container, where
+        // position: fixed is offset from viewport coordinates. Measure that
+        // offset from the current style so clamping still lands on-screen.
+        const currentX = menuPos?.x ?? menu.x;
+        const currentY = menuPos?.y ?? menu.y;
+        const offsetX = rect.left - currentX;
+        const offsetY = rect.top - currentY;
+        const x =
+            Math.max(margin, Math.min(menu.x + offsetX, window.innerWidth - rect.width - margin)) - offsetX;
+        const y =
+            Math.max(margin, Math.min(menu.y + offsetY, window.innerHeight - rect.height - margin)) - offsetY;
+        setMenuPos((prev) => (prev && prev.x === x && prev.y === y ? prev : { x, y }));
+    }, [menu, submenuOpen, submenuSide]);
+    // Flyout placement: open to the right unless it would leave the viewport,
+    // then flip left; when neither side has room (phones), expand inline.
+    useLayoutEffect(() => {
+        if (
+            !submenuOpen ||
+            !menu ||
+            submenuSide === 'inline' ||
+            !submenuRef.current ||
+            !submenuWrapRef.current
+        ) {
+            return;
+        }
+        const margin = 8;
+        const subRect = submenuRef.current.getBoundingClientRect();
+        const wrapRect = submenuWrapRef.current.getBoundingClientRect();
+        const availableRight = window.innerWidth - margin - wrapRect.right;
+        const availableLeft = wrapRect.left - margin;
+        const side: 'right' | 'left' | 'inline' =
+            subRect.width <= availableRight
+                ? 'right'
+                : subRect.width <= availableLeft
+                  ? 'left'
+                  : 'inline';
+        if (side !== 'inline') {
+            const desiredTop = Math.max(
+                margin,
+                Math.min(wrapRect.top, window.innerHeight - subRect.height - margin)
+            );
+            const top = desiredTop - wrapRect.top;
+            setSubmenuTop((prev) => (prev === top ? prev : top));
+        }
+        setSubmenuSide((prev) => (prev === side ? prev : side));
+    }, [submenuOpen, menu, menuPos, submenuSide]);
     useEffect(() => {
         if (!menuOpen) {
             return;
@@ -418,6 +510,32 @@ export function StructureTree(props: StructureTreeProps): JSX.Element {
             return next;
         });
     };
+    const isMenuFolder = menu !== null && isFolderId(props.root, menu.id);
+    const visibleGroups = MENU_GROUPS.map((group) =>
+        group.filter((item) => !item.folderOnly || isMenuFolder)
+    ).filter((group) => group.length > 0);
+    const chooseMenuAction = (action: TreeMenuAction): void => {
+        const targetId = menu?.id;
+        if (targetId === undefined) {
+            return;
+        }
+        // Reordering is repeated step by step on touch devices:
+        // the menu stays open until an outside tap.
+        if (!STICKY_MENU_ACTIONS.has(action)) {
+            props.onCloseMenu();
+        }
+        props.onMenuAction(action, targetId);
+    };
+    const renderMenuItem = (item: TreeMenuItem): JSX.Element => (
+        <button
+            key={item.action}
+            type="button"
+            className="wiw-tree-menu-item"
+            onClick={() => chooseMenuAction(item.action)}
+        >
+            <i className={`fa-solid ${item.icon}`} /> {item.label}
+        </button>
+    );
     return (
         <div className="wiw-tree" ref={treeRef}>
             <div className="wiw-tree-toolbar">
@@ -535,25 +653,78 @@ export function StructureTree(props: StructureTreeProps): JSX.Element {
                 <div
                     ref={menuRef}
                     className="wiw-tree-menu"
-                    style={{ left: menu.x, top: menu.y }}
+                    style={{ left: menuPos?.x ?? menu.x, top: menuPos?.y ?? menu.y }}
                     onClick={(event) => event.stopPropagation()}
                 >
-                    {MENU_ITEMS.filter((item) => !item.folderOnly || isFolderId(props.root, menu.id)).map((item) => (
+                    <div
+                        ref={submenuWrapRef}
+                        className="wiw-tree-menu-sub"
+                        onPointerEnter={(event) => {
+                            if (event.pointerType === 'mouse') {
+                                setSubmenuOpen(true);
+                            }
+                        }}
+                        onPointerLeave={(event) => {
+                            if (event.pointerType === 'mouse') {
+                                setSubmenuOpen(false);
+                            }
+                        }}
+                    >
                         <button
-                            key={item.action}
                             type="button"
-                            className="wiw-tree-menu-item"
+                            className="wiw-tree-menu-item wiw-tree-menu-parent"
+                            aria-haspopup="menu"
+                            aria-expanded={submenuOpen}
+                            onPointerDown={(event) => {
+                                pointerTypeRef.current = event.pointerType;
+                            }}
                             onClick={() => {
-                                // Reordering is repeated step by step on touch devices:
-                                // the menu stays open until an outside tap.
-                                if (!STICKY_MENU_ACTIONS.has(item.action)) {
-                                    props.onCloseMenu();
+                                if (pointerTypeRef.current === 'mouse') {
+                                    setSubmenuOpen(true);
+                                } else {
+                                    setSubmenuOpen((open) => !open);
                                 }
-                                props.onMenuAction(item.action, menu.id);
                             }}
                         >
-                            <i className={`fa-solid ${item.icon}`} /> {item.label}
+                            <i className="fa-solid fa-plus" /> New
+                            <i
+                                className={`fa-solid fa-chevron-${
+                                    submenuOpen
+                                        ? submenuSide === 'inline'
+                                            ? 'down'
+                                            : submenuSide === 'left'
+                                              ? 'left'
+                                              : 'right'
+                                        : 'right'
+                                } wiw-tree-menu-chevron`}
+                            />
                         </button>
+                        {submenuOpen && (
+                            <div
+                                ref={submenuRef}
+                                className={`wiw-tree-submenu${submenuSide === 'inline' ? ' wiw-tree-submenu-inline' : ''}`}
+                                role="menu"
+                                aria-label="New"
+                                style={
+                                    submenuSide === 'inline'
+                                        ? undefined
+                                        : {
+                                              top: submenuTop,
+                                              ...(submenuSide === 'left'
+                                                  ? { right: '100%', left: 'auto' }
+                                                  : { left: '100%' }),
+                                          }
+                                }
+                            >
+                                {CREATE_MENU_ITEMS.map(renderMenuItem)}
+                            </div>
+                        )}
+                    </div>
+                    {visibleGroups.map((group, index) => (
+                        <Fragment key={group[0]?.action ?? index}>
+                            <div className="wiw-tree-menu-separator" role="separator" />
+                            {group.map(renderMenuItem)}
+                        </Fragment>
                     ))}
                 </div>
             )}

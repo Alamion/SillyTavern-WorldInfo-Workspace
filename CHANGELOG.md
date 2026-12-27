@@ -3,6 +3,20 @@
 User-visible changes, newest first. Internal-only work (refactors, tests, tooling) is not
 listed here — see the git history for that.
 
+## 0.7.0 — 2026-12-28
+
+### Added
+
+- **New** items from the tree context menu: right-click or long-press an item and open
+  the **New** submenu to create an entry, folder or image. On a folder they create inside
+  it; on an entry or image they create alongside it in its parent folder.
+
+### Changed
+
+- The tree context menu groups its actions with separators and stays on-screen near
+  viewport edges; the New submenu floats beside the menu and opens inline on narrow touch
+  screens.
+
 ## 0.6.2 — 2026-12-18
 
 ### Fixed

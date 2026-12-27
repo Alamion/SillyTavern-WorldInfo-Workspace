@@ -3,6 +3,7 @@ import {
     createDefaultState,
     createEntryNode,
     createFolderNode,
+    createImageNode,
     findNode,
     type WorkspaceState,
 } from '../../src/core/state/schema';
@@ -16,6 +17,7 @@ import {
     moveNode,
     renameNode,
     reorderChild,
+    resolveCreateParent,
 } from '../../src/core/tree/operations';
 
 const NOW = '2026-09-08T00:00:00.000Z';
@@ -75,6 +77,20 @@ describe('tree operations: create', () => {
         const next = expectState(createChild(state, state.root.id, 'entry', '  Padded  ', () => 'e1'));
         expect(findNode(next, 'e1')?.name).toBe('Padded');
         expect(createChild(state, state.root.id, 'entry', '   ', () => 'e2')).toBeNull();
+    });
+
+    it('resolves the menu creation target to the folder itself or a non-folder parent', () => {
+        const fx = fixture();
+        const folder = findNode(fx.state, fx.folderA);
+        if (folder?.kind !== 'folder') {
+            throw new Error('expected folder');
+        }
+        folder.children.push(createImageNode({ id: 'img', parentId: fx.folderA, name: 'Pic', now: NOW }));
+        expect(resolveCreateParent(fx.state, fx.folderA)).toBe(fx.folderA);
+        expect(resolveCreateParent(fx.state, fx.entryA)).toBe(fx.folderA);
+        expect(resolveCreateParent(fx.state, 'img')).toBe(fx.folderA);
+        expect(resolveCreateParent(fx.state, fx.state.root.id)).toBe(fx.state.root.id);
+        expect(resolveCreateParent(fx.state, 'missing')).toBe(fx.state.root.id);
     });
 
     it('new entries carry a placeholder uid and a fresh sync state', () => {

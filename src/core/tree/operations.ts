@@ -54,6 +54,22 @@ function detach(
     return { state: removed.state, node: copyNode(removed.detached) };
 }
 
+/**
+ * Folder that should receive a new child when creating from a tree target:
+ * folders contain the item, while an entry or image creates alongside itself
+ * in its parent folder. An unknown target falls back to the workspace root.
+ */
+export function resolveCreateParent(state: WorkspaceState, targetId: string): string {
+    const target = findNode(state, targetId);
+    if (!target) {
+        return state.root.id;
+    }
+    if (target.kind === 'folder') {
+        return target.id;
+    }
+    return target.parentId ?? state.root.id;
+}
+
 export function createChild(
     state: WorkspaceState,
     parentId: string,
